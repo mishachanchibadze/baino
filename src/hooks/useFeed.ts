@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { NDKKind, type NDKSubscription } from "@nostr-dev-kit/ndk";
 import { connectNdk, getNdk } from "@/lib/nostr/ndk";
-import { eventToNote, type FeedNote } from "@/lib/nostr/notes";
+import { eventToNote, feedTime, repostToNote, type FeedNote } from "@/lib/nostr/notes";
 import { APP_TAG } from "@/lib/config";
+
+const KIND_REPOST = 6; // NIP-18
 
 type UseFeedOptions = {
   authors?: string[]; // restrict to these pubkeys (e.g. a "following" feed)
@@ -31,9 +33,9 @@ export function useFeed({ authors, limit = 50 }: UseFeedOptions = {}) {
       const ndk = getNdk();
 
       const filter = {
-        kinds: [NDKKind.Text],
-        // Only posts stamped with the Taste hashtag — the Taste network,
-        // not the whole Nostr firehose.
+        // Text notes plus NIP-18 reposts — both stamped with the Taste hashtag,
+        // so it's the Taste network, not the whole Nostr firehose.
+        kinds: [NDKKind.Text, KIND_REPOST],
         "#t": [APP_TAG],
         limit,
         ...(authors && authors.length ? { authors } : {}),
@@ -44,13 +46,23 @@ export function useFeed({ authors, limit = 50 }: UseFeedOptions = {}) {
       sub.on("event", (event) => {
         if (cancelled) return;
         if (seen.current.has(event.id)) return;
-        // Skip replies for the main feed — keep it to top-level posts.
-        const isReply = event.tags.some((t) => t[0] === "e");
-        if (isReply) return;
+
+        let note: FeedNote | null;
+        if (event.kind === KIND_REPOST) {
+          note = repostToNote(event);
+        } else {
+          // Skip replies for the main feed — keep it to top-level posts.
+          if (event.tags.some((t) => t[0] === "e")) return;
+          note = eventToNote(event);
+        }
+        if (!note) return;
+
         seen.current.add(event.id);
-        const note = eventToNote(event);
+        const item = note;
         setNotes((prev) =>
-          [note, ...prev].sort((a, b) => b.createdAt - a.createdAt).slice(0, 200),
+          [item, ...prev]
+            .sort((a, b) => feedTime(b) - feedTime(a))
+            .slice(0, 200),
         );
       });
 

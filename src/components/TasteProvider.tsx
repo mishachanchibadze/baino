@@ -14,7 +14,11 @@ import { NDKNutzap, type NDKEvent } from "@nostr-dev-kit/ndk";
 import { connectNdk, getNdk } from "@/lib/nostr/ndk";
 import { APP_TAG, KIND_TASTE_RECOMMENDATION } from "@/lib/config";
 import { parseTasteLabel, publishBoost } from "@/lib/nostr/taste";
+import { publishRepost, type FeedNote } from "@/lib/nostr/notes";
+import { useNostr } from "@/components/NostrProvider";
 import { useWallet } from "@/components/WalletProvider";
+
+const KIND_REPOST = 6; // NIP-18
 
 // Per-note economic signal: sats zapped TO it + sats boosted ON it.
 export type TasteInfo = {
@@ -28,15 +32,21 @@ type TasteContextValue = {
   boost: (note: { id: string; pubkey: string }, amount: number) => Promise<void>;
   // Top Taste score: sats zapped + sats boosted.
   scoreFor: (noteId: string) => number;
+  // Reposts (NIP-18) — amplification, not part of the ranking.
+  repostsFor: (noteId: string) => number;
+  hasReposted: (noteId: string) => boolean;
+  repost: (note: FeedNote) => Promise<void>;
   version: number; // bumps when aggregates change, to trigger re-renders
 };
 
 const TasteContext = createContext<TasteContextValue | null>(null);
 
 export function TasteProvider({ children }: { children: ReactNode }) {
+  const { user } = useNostr();
   const { spend } = useWallet();
   const zaps = useRef<Map<string, number>>(new Map()); // noteId -> zapped sats
   const boosts = useRef<Map<string, number>>(new Map()); // noteId -> boosted sats
+  const reposts = useRef<Map<string, Set<string>>>(new Map()); // noteId -> reposters
   const seen = useRef<Set<string>>(new Set());
   const [version, setVersion] = useState(0);
   const bump = useRef<number | null>(null);
@@ -75,6 +85,23 @@ export function TasteProvider({ children }: { children: ReactNode }) {
     scheduleBump();
   }
 
+  // A NIP-18 repost (kind 6) — count distinct reposters per note.
+  function addRepost(event: NDKEvent) {
+    if (seen.current.has(event.id)) return;
+    const noteId = event.tags.find((t) => t[0] === "e")?.[1];
+    if (!noteId) return;
+    seen.current.add(event.id);
+    let by = reposts.current.get(noteId);
+    if (!by) {
+      by = new Set();
+      reposts.current.set(noteId, by);
+    }
+    if (!by.has(event.pubkey)) {
+      by.add(event.pubkey);
+      scheduleBump();
+    }
+  }
+
   // Subscribe to boosts (scoped to Taste) and zaps (nutzaps, network-wide —
   // they carry no app tag, so we bucket by the note they tag and only ever read
   // buckets for Taste notes).
@@ -95,7 +122,12 @@ export function TasteProvider({ children }: { children: ReactNode }) {
         { closeOnEose: false },
       );
       zapSub.on("event", addZap);
-      subs = [boostSub, zapSub];
+      const repostSub = ndk.subscribe(
+        { kinds: [KIND_REPOST], "#t": [APP_TAG] },
+        { closeOnEose: false },
+      );
+      repostSub.on("event", addRepost);
+      subs = [boostSub, zapSub, repostSub];
     })();
     return () => {
       cancelled = true;
@@ -136,9 +168,28 @@ export function TasteProvider({ children }: { children: ReactNode }) {
     [spend],
   );
 
+  const repostsFor = useCallback(
+    (noteId: string): number => reposts.current.get(noteId)?.size ?? 0,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version],
+  );
+
+  const hasReposted = useCallback(
+    (noteId: string): boolean =>
+      !!user && !!reposts.current.get(noteId)?.has(user.pubkey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user, version],
+  );
+
+  const repost = useCallback(async (note: FeedNote) => {
+    const event = await publishRepost(note);
+    addRepost(event); // optimistic
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const value = useMemo<TasteContextValue>(
-    () => ({ infoFor, boost, scoreFor, version }),
-    [infoFor, boost, scoreFor, version],
+    () => ({ infoFor, boost, scoreFor, repostsFor, hasReposted, repost, version }),
+    [infoFor, boost, scoreFor, repostsFor, hasReposted, repost, version],
   );
 
   return <TasteContext.Provider value={value}>{children}</TasteContext.Provider>;

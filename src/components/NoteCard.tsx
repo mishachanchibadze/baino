@@ -1,10 +1,11 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Sparkles, Repeat2 } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
 import { Avatar } from "@/components/Avatar";
 import { ZapButton } from "@/components/ZapButton";
 import { BoostButton } from "@/components/BoostButton";
+import { RepostButton } from "@/components/RepostButton";
 import { timeAgo } from "@/lib/format";
 import type { FeedNote } from "@/lib/nostr/notes";
 
@@ -13,16 +14,26 @@ const IMAGE_RE = /(https?:\/\/\S+\.(?:jpg|jpeg|png|gif|webp))(?:\?\S*)?/gi;
 
 export function NoteCard({ note }: { note: FeedNote }) {
   const profile = useProfile(note.pubkey);
+  const reposter = useProfile(note.repostedBy);
   const name =
     profile?.displayName ||
     profile?.name ||
     `${note.pubkey.slice(0, 8)}…${note.pubkey.slice(-4)}`;
+  const reposterName = note.repostedBy
+    ? reposter?.displayName || reposter?.name || `${note.repostedBy.slice(0, 8)}…`
+    : "";
 
   const images = note.content.match(IMAGE_RE) ?? [];
   const text = note.content.replace(IMAGE_RE, "").trim();
 
   return (
     <article className="group border-b border-border px-4 py-4 transition-colors hover:bg-surface/30">
+      {note.repostedBy && (
+        <div className="mb-2 flex items-center gap-1.5 pl-[52px] text-xs font-medium text-muted">
+          <Repeat2 className="h-3.5 w-3.5 text-emerald-400" strokeWidth={2} />
+          <span>{reposterName} reposted</span>
+        </div>
+      )}
       <div className="flex gap-3">
         <Avatar pubkey={note.pubkey} size={40} />
         <div className="min-w-0 flex-1">
@@ -51,6 +62,7 @@ export function NoteCard({ note }: { note: FeedNote }) {
           ))}
           <div className="mt-2 flex items-center gap-5">
             <ZapButton note={note} />
+            <RepostButton note={note} />
             <BoostButton note={note} />
           </div>
         </div>

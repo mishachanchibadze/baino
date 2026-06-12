@@ -56,7 +56,7 @@ export function Feed() {
         </div>
       )}
       {ordered.map((note) => (
-        <NoteCard key={note.id} note={note} />
+        <NoteCard key={note.feedKey} note={note} />
       ))}
       {!loading && notes.length === 0 && (
         <p className="p-8 text-center text-sm text-muted">

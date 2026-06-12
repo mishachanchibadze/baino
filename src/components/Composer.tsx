@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { Sparkles, Image as ImageIcon, X } from "lucide-react";
+import { Sparkles, Wand2 } from "lucide-react";
 import { useNostr } from "@/components/NostrProvider";
 import { useWallet } from "@/components/WalletProvider";
 import { Avatar } from "@/components/Avatar";
 import { publishNote } from "@/lib/nostr/notes";
-import { requestAi, requestImage } from "@/lib/ai/client";
+import { requestAi } from "@/lib/ai/client";
 import { GEN_COST } from "@/lib/config";
 
 export function Composer() {
@@ -24,26 +23,25 @@ export function Composer() {
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiAssisted, setAiAssisted] = useState(false);
 
-  // Gen (Imagen) state
+  // Gen — paid AI post generation. Unlike free Assist, this charges sats via
+  // the sink. (Image gen needs a paid Google plan; text works on any key.)
   const [showGen, setShowGen] = useState(false);
   const [genPrompt, setGenPrompt] = useState("");
   const [genBusy, setGenBusy] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
 
   if (!user) return null;
 
   async function post() {
-    if (!text.trim() && !imageUrl) return;
+    if (!text.trim()) return;
     setPosting(true);
     setError(null);
     try {
-      await publishNote(text, aiAssisted || !!imageUrl, imageUrl ?? undefined);
+      await publishNote(text, aiAssisted);
       setText("");
       setIdea("");
       setAiAssisted(false);
       setShowAi(false);
-      setImageUrl(null);
       setGenPrompt("");
       setShowGen(false);
     } catch (e) {
@@ -53,7 +51,8 @@ export function Composer() {
     }
   }
 
-  // Gen: generate the image first, then charge sats only on success.
+  // Gen: write the post with AI, then charge sats only on success. The result
+  // drops into the composer so it can be edited before posting.
   async function generate() {
     if (!genPrompt.trim()) return;
     if (status !== "ready") {
@@ -67,9 +66,12 @@ export function Composer() {
     setGenBusy(true);
     setGenError(null);
     try {
-      const url = await requestImage(genPrompt);
+      const result = await requestAi("draft", { prompt: genPrompt });
       await spend({ amount: GEN_COST, memo: "gen" });
-      setImageUrl(url);
+      setText(result);
+      setAiAssisted(true);
+      setGenPrompt("");
+      setShowGen(false);
     } catch (e) {
       setGenError(e instanceof Error ? e.message : "Generation failed.");
     } finally {
@@ -147,7 +149,7 @@ export function Composer() {
                 <input
                   value={genPrompt}
                   onChange={(e) => setGenPrompt(e.target.value)}
-                  placeholder="Describe artwork to generate…"
+                  placeholder="Describe a post to generate…"
                   disabled={genBusy}
                   className="flex-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm outline-none focus:border-accent disabled:opacity-60"
                   onKeyDown={(e) => {
@@ -168,26 +170,6 @@ export function Composer() {
                 </span>
                 {genError && <span className="text-xs text-red-400">{genError}</span>}
               </div>
-            </div>
-          )}
-
-          {imageUrl && (
-            <div className="relative mb-3 w-fit">
-              <Image
-                src={imageUrl}
-                alt="Generated artwork"
-                width={240}
-                height={240}
-                unoptimized
-                className="rounded-xl border border-border"
-              />
-              <button
-                onClick={() => setImageUrl(null)}
-                title="Remove image"
-                className="absolute -right-2 -top-2 rounded-full bg-surface-2 p-1 text-muted shadow hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" strokeWidth={2.5} />
-              </button>
             </div>
           )}
 
@@ -213,7 +195,7 @@ export function Composer() {
                     : "border-border text-muted hover:border-accent hover:text-accent"
                 }`}
               >
-                <ImageIcon className="h-3.5 w-3.5" strokeWidth={2} /> Gen
+                <Wand2 className="h-3.5 w-3.5" strokeWidth={2} /> Gen
               </button>
               {aiAssisted && (
                 <span className="text-[11px] text-violet">Gemini-assisted</span>
@@ -222,7 +204,7 @@ export function Composer() {
             </div>
             <button
               onClick={post}
-              disabled={posting || (!text.trim() && !imageUrl)}
+              disabled={posting || !text.trim()}
               className="rounded-full bg-accent px-5 py-1.5 text-sm font-semibold text-black transition hover:bg-accent-strong disabled:opacity-40"
             >
               {posting ? "Posting…" : "Post"}
