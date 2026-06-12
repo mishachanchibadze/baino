@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useNostr } from "@/components/NostrProvider";
 import { useProfile } from "@/hooks/useProfile";
 import { Avatar } from "@/components/Avatar";
 import { LoginDialog } from "@/components/auth/LoginDialog";
 import { shortName } from "@/lib/nostr/notes";
+import { npubOf } from "@/lib/nostr/nip19";
 
 export function AuthControls() {
   const { user, ready, logout } = useNostr();
@@ -34,12 +36,16 @@ export function AuthControls() {
 
   return (
     <div className="flex items-center gap-3">
-      <div className="flex items-center gap-2">
+      <Link
+        href={`/p/${npubOf(user.pubkey)}`}
+        className="flex items-center gap-2 transition hover:opacity-80"
+        title="Your profile"
+      >
         <Avatar pubkey={user.pubkey} size={32} />
         <span className="hidden max-w-[140px] truncate text-sm font-medium sm:block">
           {name}
         </span>
-      </div>
+      </Link>
       <button
         onClick={logout}
         className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-foreground"

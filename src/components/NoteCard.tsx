@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { Sparkles, Repeat2 } from "lucide-react";
 import { useProfile } from "@/hooks/useProfile";
+import { npubOf } from "@/lib/nostr/nip19";
 import { Avatar } from "@/components/Avatar";
 import { ZapButton } from "@/components/ZapButton";
 import { BoostButton } from "@/components/BoostButton";
@@ -35,10 +37,17 @@ export function NoteCard({ note }: { note: FeedNote }) {
         </div>
       )}
       <div className="flex gap-3">
-        <Avatar pubkey={note.pubkey} size={40} />
+        <Link href={`/p/${npubOf(note.pubkey)}`} className="shrink-0">
+          <Avatar pubkey={note.pubkey} size={40} />
+        </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-sm">
-            <span className="truncate font-semibold">{name}</span>
+            <Link
+              href={`/p/${npubOf(note.pubkey)}`}
+              className="truncate font-semibold hover:underline"
+            >
+              {name}
+            </Link>
             <span className="text-muted">· {timeAgo(note.createdAt)}</span>
             {note.aiAssisted && (
               <span className="inline-flex items-center gap-1 rounded-full border border-violet/30 px-2 py-0.5 text-[10px] font-medium text-violet">

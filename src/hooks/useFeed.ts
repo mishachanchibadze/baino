@@ -75,7 +75,10 @@ export function useFeed({ authors, limit = 50 }: UseFeedOptions = {}) {
       cancelled = true;
       sub?.stop();
     };
-  }, [authorsKey, limit, authors]);
+    // `authors` is intentionally omitted — it's a fresh array each render;
+    // `authorsKey` (its stable join) drives re-subscription instead.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authorsKey, limit]);
 
   return { notes, loading };
 }

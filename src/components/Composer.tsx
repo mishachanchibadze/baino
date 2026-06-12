@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Sparkles, Wand2 } from "lucide-react";
+import { Wand2 } from "lucide-react";
 import { useNostr } from "@/components/NostrProvider";
 import { useWallet } from "@/components/WalletProvider";
 import { Avatar } from "@/components/Avatar";
@@ -16,15 +16,11 @@ export function Composer() {
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // AI assist state
-  const [showAi, setShowAi] = useState(false);
-  const [idea, setIdea] = useState("");
-  const [aiBusy, setAiBusy] = useState<null | "draft" | "improve">(null);
-  const [aiError, setAiError] = useState<string | null>(null);
+  // Marks the draft as AI-generated (Gen) — drives the badge and the note tag.
   const [aiAssisted, setAiAssisted] = useState(false);
 
-  // Gen — paid AI post generation. Unlike free Assist, this charges sats via
-  // the sink. (Image gen needs a paid Google plan; text works on any key.)
+  // Gen — paid AI post generation, charged via the sink. (Image gen needs a
+  // paid Google plan; text works on any key.)
   const [showGen, setShowGen] = useState(false);
   const [genPrompt, setGenPrompt] = useState("");
   const [genBusy, setGenBusy] = useState(false);
@@ -39,9 +35,7 @@ export function Composer() {
     try {
       await publishNote(text, aiAssisted);
       setText("");
-      setIdea("");
       setAiAssisted(false);
-      setShowAi(false);
       setGenPrompt("");
       setShowGen(false);
     } catch (e) {
@@ -79,20 +73,6 @@ export function Composer() {
     }
   }
 
-  async function runAi(mode: "draft" | "improve") {
-    setAiBusy(mode);
-    setAiError(null);
-    try {
-      const result = await requestAi(mode, { prompt: idea, text });
-      setText(result);
-      setAiAssisted(true);
-    } catch (e) {
-      setAiError(e instanceof Error ? e.message : "AI failed.");
-    } finally {
-      setAiBusy(null);
-    }
-  }
-
   return (
     <div className="border-b border-border bg-surface/40 p-4">
       <div className="flex gap-3">
@@ -108,40 +88,6 @@ export function Composer() {
             rows={3}
             className="w-full resize-none bg-transparent text-[15px] outline-none placeholder:text-muted"
           />
-
-          {showAi && (
-            <div className="mb-3 rounded-xl border border-violet/30 bg-violet/5 p-3">
-              <div className="flex gap-2">
-                <input
-                  value={idea}
-                  onChange={(e) => setIdea(e.target.value)}
-                  placeholder="Describe an idea to draft…"
-                  className="flex-1 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm outline-none focus:border-violet"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && idea.trim() && !aiBusy) runAi("draft");
-                  }}
-                />
-                <button
-                  onClick={() => runAi("draft")}
-                  disabled={!!aiBusy || !idea.trim()}
-                  className="rounded-lg bg-violet px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
-                >
-                  {aiBusy === "draft" ? "…" : "Draft"}
-                </button>
-              </div>
-              <div className="mt-2 flex items-center gap-3">
-                <button
-                  onClick={() => runAi("improve")}
-                  disabled={!!aiBusy || !text.trim()}
-                  className="inline-flex items-center gap-1.5 text-xs text-violet hover:underline disabled:opacity-40"
-                >
-                  <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
-                  {aiBusy === "improve" ? "Improving…" : "Improve my draft"}
-                </button>
-                {aiError && <span className="text-xs text-red-400">{aiError}</span>}
-              </div>
-            </div>
-          )}
 
           {showGen && (
             <div className="mb-3 rounded-xl border border-accent/30 bg-accent/5 p-3">
@@ -177,16 +123,6 @@ export function Composer() {
 
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <button
-                onClick={() => setShowAi((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-                  showAi
-                    ? "border-violet text-violet"
-                    : "border-border text-muted hover:border-violet hover:text-violet"
-                }`}
-              >
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={2} /> Assist
-              </button>
               <button
                 onClick={() => setShowGen((v) => !v)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
