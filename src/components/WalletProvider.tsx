@@ -14,7 +14,7 @@ import type { NDKEvent } from "@nostr-dev-kit/ndk";
 import { NDKNutzap } from "@nostr-dev-kit/ndk";
 import { useNostr } from "@/components/NostrProvider";
 import { getNdk } from "@/lib/nostr/ndk";
-import { DEFAULT_MINT_URL } from "@/lib/config";
+import { DEFAULT_MINT_URL, TASTE_TREASURY_PUBKEY } from "@/lib/config";
 import { balanceOf, type WalletState } from "@/lib/wallet/types";
 import { loadWalletState, saveWalletState } from "@/lib/wallet/store";
 import { generateP2pkPrivkey, nostrPubkeyOf } from "@/lib/wallet/keys";
@@ -42,6 +42,13 @@ type WalletContextValue = {
     recipientPubkey: string;
     amount: number;
     comment?: string;
+  }) => Promise<void>;
+  // Spend sats into the sink (boost, gen). Locks to the treasury pubkey and,
+  // if a target event is given, publishes a nutzap referencing it.
+  spend: (params: {
+    amount: number;
+    memo?: string;
+    targetEvent?: NDKEvent;
   }) => Promise<void>;
 };
 
@@ -205,9 +212,42 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // The sink behind boost and gen. Same money-safety ordering as zap: lock the
+  // proofs to the treasury, record the deduction (memory then disk) BEFORE any
+  // publish, so a failure can never leave the wallet claiming spent proofs.
+  const spend = useCallback(
+    (params: { amount: number; memo?: string; targetEvent?: NDKEvent }) =>
+      serialize(async () => {
+        const cur = stateRef.current;
+        if (!cur) throw new Error("Wallet not ready.");
+        if (balanceOf(cur) < params.amount) throw new Error("Not enough sats.");
+        const { remainingProofs, lockedProofs } = await prepareNutzap({
+          mintUrl: cur.mint,
+          proofs: cur.proofs,
+          amount: params.amount,
+          recipientPubkey: TASTE_TREASURY_PUBKEY,
+        });
+        const next = { ...cur, proofs: remainingProofs };
+        commit(next);
+        await saveWalletState(next);
+        // A nutzap needs a target event. Boost has one (the post); gen doesn't —
+        // there the sats simply leave the wallet, locked to the treasury.
+        if (params.targetEvent) {
+          await publishNutzap({
+            mintUrl: cur.mint,
+            lockedProofs,
+            recipientPubkey: TASTE_TREASURY_PUBKEY,
+            targetEvent: params.targetEvent,
+            comment: params.memo,
+          });
+        }
+      }),
+    [],
+  );
+
   const value = useMemo<WalletContextValue>(
-    () => ({ status, balance, mint, error, deposit, zap }),
-    [status, balance, mint, error, deposit, zap],
+    () => ({ status, balance, mint, error, deposit, zap, spend }),
+    [status, balance, mint, error, deposit, zap, spend],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

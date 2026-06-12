@@ -1,6 +1,7 @@
 // Server-only Gemini helper. Never import this from a client component —
 // it reads GEMINI_API_KEY, which must stay on the server.
 import { GoogleGenAI } from "@google/genai";
+import { GEMINI_IMAGE_MODEL } from "@/lib/config";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
@@ -58,4 +59,28 @@ export async function generatePost(
   const out = (res.text ?? "").trim();
   if (!out) throw new Error("EMPTY_RESPONSE");
   return out;
+}
+
+export type GeneratedImage = {
+  base64: string; // raw base64 (no data: prefix)
+  mimeType: string;
+};
+
+// Generate one image from a text prompt via Google Imagen. This is the "gen"
+// leg of the economy — the caller charges sats for it.
+export async function generateImage(prompt: string): Promise<GeneratedImage> {
+  const ai = getClient();
+  const res = await ai.models.generateImages({
+    model: GEMINI_IMAGE_MODEL,
+    prompt,
+    config: {
+      numberOfImages: 1,
+      aspectRatio: "1:1",
+      outputMimeType: "image/jpeg",
+    },
+  });
+  const image = res.generatedImages?.[0]?.image;
+  const base64 = image?.imageBytes;
+  if (!base64) throw new Error("EMPTY_RESPONSE");
+  return { base64, mimeType: image?.mimeType ?? "image/jpeg" };
 }

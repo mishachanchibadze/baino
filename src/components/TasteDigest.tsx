@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
 import { requestAi } from "@/lib/ai/client";
 import type { FeedNote } from "@/lib/nostr/notes";
 
@@ -30,8 +31,8 @@ export function TasteDigest({ notes }: { notes: FeedNote[] }) {
   return (
     <div className="border-b border-border bg-gradient-to-b from-violet/5 to-transparent px-4 py-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wide text-violet">
-          ✨ Taste Digest
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-violet">
+          <Sparkles className="h-3.5 w-3.5" strokeWidth={2} /> Taste Digest
         </span>
         <button
           onClick={generate}

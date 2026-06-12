@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Zap, Wallet, X, Check } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import { formatSats } from "@/lib/format";
 
@@ -17,7 +18,7 @@ export function WalletButton() {
         className="flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-sm font-medium hover:border-accent"
         title="Your ecash wallet"
       >
-        <span className="text-accent">⚡</span>
+        <Zap className="h-4 w-4 text-accent" strokeWidth={2} />
         {status === "loading" ? (
           <span className="text-muted">…</span>
         ) : (
@@ -66,9 +67,15 @@ function WalletDrawer({ onClose, mint }: { onClose: () => void; mint: string | n
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">⚡ Wallet</h2>
-          <button onClick={onClose} className="text-muted hover:text-foreground">
-            ✕
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold">
+            <Wallet className="h-5 w-5 text-accent" strokeWidth={2} /> Wallet
+          </h2>
+          <button
+            onClick={onClose}
+            className="text-muted transition hover:text-foreground"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" strokeWidth={2} />
           </button>
         </div>
 
@@ -97,7 +104,7 @@ function WalletDrawer({ onClose, mint }: { onClose: () => void; mint: string | n
             <button
               onClick={addSats}
               disabled={busy || amount < 1}
-              className="flex-1 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-black hover:bg-accent-strong disabled:opacity-40"
+              className="flex-1 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent hover:bg-accent-strong disabled:opacity-40"
             >
               {busy ? "Minting…" : isTestnut ? "Add test sats" : "Create invoice"}
             </button>
@@ -116,7 +123,9 @@ function WalletDrawer({ onClose, mint }: { onClose: () => void; mint: string | n
         )}
 
         {done && (
-          <p className="mt-3 text-sm text-accent-strong">✓ Added to your balance.</p>
+          <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-accent-strong">
+            <Check className="h-4 w-4" strokeWidth={2.5} /> Added to your balance.
+          </p>
         )}
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
 

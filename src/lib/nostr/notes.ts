@@ -26,14 +26,30 @@ export function eventToNote(e: NDKEvent): FeedNote {
 }
 
 // Publish a kind-1 text note. `aiAssisted` tags it as Gemini-assisted.
-export async function publishNote(content: string, aiAssisted = false): Promise<NDKEvent> {
+// `imageUrl` attaches generated artwork: appended to the content (Nostr's
+// convention for inline media) and declared with a NIP-92 `imeta` tag.
+export async function publishNote(
+  content: string,
+  aiAssisted = false,
+  imageUrl?: string,
+): Promise<NDKEvent> {
   const ndk = getNdk();
   if (!ndk.signer) throw new Error("Sign in before posting.");
   const event = new NDKEvent(ndk);
   event.kind = NDKKind.Text;
-  event.content = content.trim();
+  const body = content.trim();
+  // Absolute URL so the image resolves outside this origin too.
+  const fullUrl = imageUrl
+    ? imageUrl.startsWith("http")
+      ? imageUrl
+      : `${window.location.origin}${imageUrl}`
+    : undefined;
+  event.content = fullUrl ? `${body}\n\n${fullUrl}`.trim() : body;
   // Stamp it as a Taste post so it shows up in the Taste feed.
   event.tags.push(["t", APP_TAG]);
+  if (fullUrl) {
+    event.tags.push(["imeta", `url ${fullUrl}`, "m image/jpeg"]);
+  }
   if (aiAssisted) {
     event.tags.push(["client", "taste-ai"]);
   }

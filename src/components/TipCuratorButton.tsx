@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Gift } from "lucide-react";
 import { useNostr } from "@/components/NostrProvider";
 import { useWallet } from "@/components/WalletProvider";
 import { useTaste } from "@/components/TasteProvider";
@@ -49,7 +50,11 @@ export function TipCuratorButton({ note }: { note: FeedNote }) {
   }
 
   if (tipped) {
-    return <span className="text-xs text-accent">🎁 tipped curator</span>;
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-accent">
+        <Gift className="h-4 w-4" strokeWidth={2} /> tipped curator
+      </span>
+    );
   }
   if (error) {
     return <span className="text-xs text-red-400" title={error}>tip failed</span>;
@@ -65,9 +70,9 @@ export function TipCuratorButton({ note }: { note: FeedNote }) {
       onClick={tip}
       disabled={busy}
       title={`Tip ${name} ${TIP} sats for surfacing this`}
-      className="flex items-center gap-1 text-xs text-muted transition hover:text-accent disabled:opacity-40"
+      className="flex items-center gap-1.5 text-xs text-muted transition hover:text-accent disabled:opacity-40"
     >
-      <span className="text-sm">🎁</span>
+      <Gift className="h-4 w-4" strokeWidth={2} />
       <span className="opacity-0 transition group-hover:opacity-100">
         {busy ? "tipping…" : "tip curator"}
       </span>

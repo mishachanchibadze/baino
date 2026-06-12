@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Zap } from "lucide-react";
 import { useNostr } from "@/components/NostrProvider";
 import { useWallet } from "@/components/WalletProvider";
 import { formatSats } from "@/lib/format";
@@ -46,9 +47,9 @@ export function ZapButton({ note }: { note: FeedNote }) {
         onClick={() => setOpen((v) => !v)}
         disabled={disabled || busy}
         title={disabled ? "Wallet loading…" : "Zap sats"}
-        className="group flex items-center gap-1 text-xs text-muted transition hover:text-accent disabled:opacity-40"
+        className="group flex items-center gap-1.5 text-xs text-muted transition hover:text-accent disabled:opacity-40"
       >
-        <span className="text-sm">⚡</span>
+        <Zap className="h-4 w-4" strokeWidth={2} />
         {zapped > 0 ? (
           <span className="text-accent">{formatSats(zapped)}</span>
         ) : (

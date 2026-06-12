@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { useFeed } from "@/hooks/useFeed";
 import { useTaste } from "@/components/TasteProvider";
 import { NoteCard } from "@/components/NoteCard";
@@ -10,16 +11,17 @@ type Sort = "latest" | "taste";
 
 export function Feed() {
   const { notes, loading } = useFeed({ limit: 50 });
-  const { infoFor, version } = useTaste();
+  const { scoreFor, version } = useTaste();
   const [sort, setSort] = useState<Sort>("latest");
 
-  // In "Top Taste" mode, rank by recommendation count (then recency).
+  // In "Top Taste" mode, rank by taste score — organic recommends plus boosted
+  // sats — then recency.
   const ordered = useMemo(() => {
     if (sort === "latest") return notes;
     return [...notes].sort((a, b) => {
-      const ca = infoFor(a.id)?.count ?? 0;
-      const cb = infoFor(b.id)?.count ?? 0;
-      if (cb !== ca) return cb - ca;
+      const sa = scoreFor(a.id);
+      const sb = scoreFor(b.id);
+      if (sb !== sa) return sb - sa;
       return b.createdAt - a.createdAt;
     });
     // version forces re-rank as new signals arrive
@@ -33,7 +35,7 @@ export function Feed() {
           Latest
         </SortTab>
         <SortTab active={sort === "taste"} onClick={() => setSort("taste")}>
-          ✨ Top Taste
+          <Sparkles className="h-3.5 w-3.5" strokeWidth={2} /> Top Taste
         </SortTab>
       </div>
 
@@ -77,7 +79,7 @@ function SortTab({
   return (
     <button
       onClick={onClick}
-      className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition ${
         active
           ? "bg-surface-2 text-foreground"
           : "text-muted hover:text-foreground"

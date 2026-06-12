@@ -1,17 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0a0d;
-  --surface: #141318;
-  --surface-2: #1c1a22;
-  --border: #2a2730;
-  --foreground: #ededed;
-  --muted: #9a95a6;
-  /* Lightning amber */
-  --accent: #f7b32b;
-  --accent-strong: #ffc24b;
-  /* Nostr purple */
-  --violet: #a78bfa;
+  /* Neutral, sleek dark base (zinc-leaning) */
+  --background: #0a0a0b;
+  --surface: #151517;
+  --surface-2: #212124;
+  --border: #242427;
+  --foreground: #fafafa;
+  --muted: #a1a1aa;
+  /* Gold accent — value / primary actions */
+  --accent: #f6b41e;
+  --accent-strong: #fbc94a;
+  --on-accent: #1a1305;
+  /* Cool indigo — reserved for AI features (kept under the `violet` token name) */
+  --violet: #7c83ff;
 }
 
 @theme inline {
@@ -23,6 +25,7 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
+  --color-on-accent: var(--on-accent);
   --color-violet: var(--violet);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -32,14 +35,17 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle ambient glow layered over the dark background */
+/* Very subtle single ambient glow — restrained, not crypto-y */
 .taste-aurora {
   background-color: var(--background);
-  background-image:
-    radial-gradient(60% 50% at 80% -10%, rgba(247, 179, 43, 0.10), transparent 70%),
-    radial-gradient(50% 40% at 10% 0%, rgba(167, 139, 250, 0.10), transparent 70%);
+  background-image: radial-gradient(
+    70% 55% at 50% -15%,
+    rgba(246, 180, 30, 0.06),
+    transparent 70%
+  );
   background-attachment: fixed;
 }
 
@@ -49,4 +55,7 @@ body {
 ::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #34343a;
 }

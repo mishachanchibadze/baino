@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Heart } from "lucide-react";
 import { useNostr } from "@/components/NostrProvider";
 import { useTaste } from "@/components/TasteProvider";
 import { formatSats } from "@/lib/format";
@@ -34,11 +35,11 @@ export function RecommendButton({ note }: { note: FeedNote }) {
       onClick={run}
       disabled={disabled}
       title={mine ? "You recommended this" : "Recommend — add a taste signal"}
-      className={`flex items-center gap-1 text-xs transition ${
+      className={`flex items-center gap-1.5 text-xs transition ${
         mine ? "text-violet" : "text-muted hover:text-violet"
       } disabled:cursor-default`}
     >
-      <span className="text-sm">{mine ? "🫶" : "🤍"}</span>
+      <Heart className={`h-4 w-4 ${mine ? "fill-violet" : ""}`} strokeWidth={2} />
       {count > 0 ? (
         <span className={mine ? "text-violet" : ""}>{formatSats(count)}</span>
       ) : (
