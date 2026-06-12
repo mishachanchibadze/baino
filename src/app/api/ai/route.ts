@@ -1,6 +1,6 @@
 import { generatePost, type AiMode } from "@/lib/ai/gemini";
 
-const MODES: AiMode[] = ["draft", "improve"];
+const MODES: AiMode[] = ["draft", "improve", "digest"];
 
 export async function POST(request: Request) {
   let body: { mode?: string; prompt?: string; text?: string };
@@ -23,6 +23,9 @@ export async function POST(request: Request) {
   }
   if (mode === "improve" && !text.trim()) {
     return Response.json({ error: "Nothing to improve yet." }, { status: 400 });
+  }
+  if (mode === "digest" && !text.trim()) {
+    return Response.json({ error: "No posts to summarize yet." }, { status: 400 });
   }
 
   try {

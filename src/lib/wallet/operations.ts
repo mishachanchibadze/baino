@@ -50,48 +50,65 @@ export async function claimDeposit(
 
 // --- Send a nutzap ---------------------------------------------------------
 
-export type SendNutzapResult = {
+export type PreparedNutzap = {
   remainingProofs: Proof[]; // change to keep in the wallet
-  amountSent: number;
+  lockedProofs: Proof[]; // the proofs locked to the recipient
 };
 
-// Lock `amount` sat from `proofs` to the recipient and publish a NIP-61 nutzap
-// (kind 9321) targeting `targetEvent`. Returns the change to keep.
-export async function sendNutzap(params: {
+// Step 1 (money): swap proofs at the mint, locking `amount` sat to the
+// recipient's P2PK key. Returns the change to keep AND the locked proofs.
+// IMPORTANT: once this resolves, the input proofs are SPENT — the caller must
+// persist `remainingProofs` before doing anything else, so a later failure
+// (e.g. publishing the event) can't desync the wallet.
+export async function prepareNutzap(params: {
   mintUrl: string;
   proofs: Proof[];
   amount: number;
   recipientPubkey: string; // x-only nostr hex
-  targetEvent: NDKEvent;
-  comment?: string;
-}): Promise<SendNutzapResult> {
-  const { mintUrl, proofs, amount, recipientPubkey, targetEvent, comment } = params;
+}): Promise<PreparedNutzap> {
+  const { mintUrl, proofs, amount, recipientPubkey } = params;
   const wallet = await getCashuWallet(mintUrl);
-
-  // Lock the sent proofs to the recipient's P2PK pubkey.
   const { keep, send } = await wallet.send(amount, proofs, {
     pubkey: cashuPubkeyOf(recipientPubkey),
   });
+  return { remainingProofs: keep, lockedProofs: send };
+}
 
+// Step 2 (Nostr): publish the NIP-61 nutzap (kind 9321) carrying the
+// already-locked proofs and targeting `targetEvent`. Safe to retry; if it
+// fails the recipient can still claim the locked proofs out of band.
+export async function publishNutzap(params: {
+  mintUrl: string;
+  lockedProofs: Proof[];
+  recipientPubkey: string;
+  targetEvent: NDKEvent;
+  comment?: string;
+}): Promise<void> {
+  const { mintUrl, lockedProofs, recipientPubkey, targetEvent, comment } = params;
   const ndk = getNdk();
   const nutzap = new NDKNutzap(ndk);
-  nutzap.proofs = send;
+  nutzap.proofs = lockedProofs;
   nutzap.mint = mintUrl;
   nutzap.unit = "sat";
-  // Set the event target first; it adds the "e" tag (and can clobber tags),
-  // then the recipient pubkey.
+  // Set the event target first (adds the "e" tag and can clobber tags), then
+  // the recipient pubkey.
   nutzap.target = targetEvent;
   nutzap.recipientPubkey = recipientPubkey;
   if (comment) nutzap.comment = comment;
-  // Guarantee the recipient "p" tag — NIP-61 requires it so the recipient can
-  // find the nutzap (their redeem subscription filters on #p). Setting .target
-  // to an event was dropping it.
+  // Guarantee the recipient "p" tag — NIP-61 requires it so the recipient's
+  // redeem subscription (filters on #p) can find the nutzap.
   if (!nutzap.tags.some((t) => t[0] === "p" && t[1] === recipientPubkey)) {
     nutzap.tags.push(["p", recipientPubkey]);
   }
-  await nutzap.publish();
-
-  return { remainingProofs: keep, amountSent: amount };
+  // Be resilient to slow/rate-limiting relays: a generous timeout and one retry.
+  // The sats are already locked at this point, so we want the event to land.
+  await nutzap.sign();
+  try {
+    await nutzap.publish(undefined, 10000);
+  } catch (err) {
+    const relays = await nutzap.publish(undefined, 12000).catch(() => null);
+    if (!relays) throw err;
+  }
 }
 
 // --- Receive setup (NIP-61 informational event, kind 10019) ----------------

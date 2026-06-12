@@ -1,13 +1,44 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useFeed } from "@/hooks/useFeed";
+import { useTaste } from "@/components/TasteProvider";
 import { NoteCard } from "@/components/NoteCard";
+import { TasteDigest } from "@/components/TasteDigest";
+
+type Sort = "latest" | "taste";
 
 export function Feed() {
   const { notes, loading } = useFeed({ limit: 50 });
+  const { infoFor, version } = useTaste();
+  const [sort, setSort] = useState<Sort>("latest");
+
+  // In "Top Taste" mode, rank by recommendation count (then recency).
+  const ordered = useMemo(() => {
+    if (sort === "latest") return notes;
+    return [...notes].sort((a, b) => {
+      const ca = infoFor(a.id)?.count ?? 0;
+      const cb = infoFor(b.id)?.count ?? 0;
+      if (cb !== ca) return cb - ca;
+      return b.createdAt - a.createdAt;
+    });
+    // version forces re-rank as new signals arrive
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes, sort, version]);
 
   return (
     <div>
+      <div className="flex items-center gap-1 border-b border-border px-4 py-2">
+        <SortTab active={sort === "latest"} onClick={() => setSort("latest")}>
+          Latest
+        </SortTab>
+        <SortTab active={sort === "taste"} onClick={() => setSort("taste")}>
+          ✨ Top Taste
+        </SortTab>
+      </div>
+
+      {sort === "taste" && <TasteDigest notes={ordered.slice(0, 8)} />}
+
       {loading && notes.length === 0 && (
         <div className="space-y-4 p-4">
           {[0, 1, 2].map((i) => (
@@ -22,7 +53,7 @@ export function Feed() {
           ))}
         </div>
       )}
-      {notes.map((note) => (
+      {ordered.map((note) => (
         <NoteCard key={note.id} note={note} />
       ))}
       {!loading && notes.length === 0 && (
@@ -31,5 +62,28 @@ export function Feed() {
         </p>
       )}
     </div>
+  );
+}
+
+function SortTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+        active
+          ? "bg-surface-2 text-foreground"
+          : "text-muted hover:text-foreground"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

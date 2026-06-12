@@ -22,9 +22,10 @@ import {
   createDeposit,
   claimDeposit,
   incomingNutzapFilter,
+  prepareNutzap,
+  publishNutzap,
   publishNutzapInfo,
   redeemNutzap,
-  sendNutzap,
 } from "@/lib/wallet/operations";
 
 type WalletStatus = "idle" | "loading" | "ready" | "error";
@@ -140,8 +141,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
           const received = await redeemNutzap(nutzap, cur.p2pkPrivkey);
           if (!received.length) return;
           const next = { ...cur, proofs: [...cur.proofs, ...received] };
+          commit(next); // record redeemed proofs in-memory before persisting
           await saveWalletState(next);
-          commit(next);
         } catch {
           // Likely already spent or not locked to us — drop it.
         }
@@ -160,8 +161,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         onInvoice?.(invoice);
         const newProofs = await claimDeposit(cur.mint, amount, quoteId);
         const next = { ...stateRef.current!, proofs: [...stateRef.current!.proofs, ...newProofs] };
+        commit(next); // record minted proofs in-memory before persisting
         await saveWalletState(next);
-        commit(next);
       }),
     [],
   );
@@ -177,17 +178,29 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const cur = stateRef.current;
         if (!cur) throw new Error("Wallet not ready.");
         if (balanceOf(cur) < params.amount) throw new Error("Not enough sats.");
-        const { remainingProofs } = await sendNutzap({
+        // 1. Swap at the mint (locks the sats to the recipient). After this the
+        //    input proofs are spent.
+        const { remainingProofs, lockedProofs } = await prepareNutzap({
           mintUrl: cur.mint,
           proofs: cur.proofs,
           amount: params.amount,
           recipientPubkey: params.recipientPubkey,
+        });
+        // 2. Record the deduction IMMEDIATELY, before publishing — so neither a
+        //    publish nor a persist failure leaves the wallet claiming spent
+        //    proofs. In-memory first (always correct for the session), then persist.
+        const next = { ...cur, proofs: remainingProofs };
+        commit(next);
+        await saveWalletState(next);
+        // 3. Publish the nutzap event. If this throws, the balance is already
+        //    correct; surface it so the caller knows the note wasn't delivered.
+        await publishNutzap({
+          mintUrl: cur.mint,
+          lockedProofs,
+          recipientPubkey: params.recipientPubkey,
           targetEvent: params.targetEvent,
           comment: params.comment,
         });
-        const next = { ...cur, proofs: remainingProofs };
-        await saveWalletState(next);
-        commit(next);
       }),
     [],
   );

@@ -1,5 +1,5 @@
 // Client-side helper to call the /api/ai route.
-export type AiMode = "draft" | "improve";
+export type AiMode = "draft" | "improve" | "digest";
 
 export async function requestAi(
   mode: AiMode,

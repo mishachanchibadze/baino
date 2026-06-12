@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { NostrProvider } from "@/components/NostrProvider";
 import { WalletProvider } from "@/components/WalletProvider";
+import { TasteProvider } from "@/components/TasteProvider";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 
 const geistSans = Geist({
@@ -33,7 +34,9 @@ export default function RootLayout({
     >
       <body className="taste-aurora min-h-full flex flex-col">
         <NostrProvider>
-          <WalletProvider>{children}</WalletProvider>
+          <WalletProvider>
+            <TasteProvider>{children}</TasteProvider>
+          </WalletProvider>
         </NostrProvider>
       </body>
     </html>

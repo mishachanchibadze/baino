@@ -4,7 +4,7 @@ import { GoogleGenAI } from "@google/genai";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
-export type AiMode = "draft" | "improve";
+export type AiMode = "draft" | "improve" | "digest";
 
 const SYSTEM = `You are the writing assistant for Taste, a Nostr social app where
 good posts earn Lightning zaps (small Bitcoin tips). Write posts that are concise,
@@ -18,6 +18,12 @@ function instructionFor(mode: AiMode, prompt: string, text: string): string {
   if (mode === "improve") {
     return `Rewrite this draft to be sharper and more engaging while keeping the
 author's voice, language, and meaning. Do not invent facts.\n\nDraft:\n${text}`;
+  }
+  if (mode === "digest") {
+    return `These are the top community-recommended posts on Taste right now, one
+per line. Write a 2-3 sentence "taste digest": what themes or ideas are worth
+attention, in a warm, editorial voice. Be specific and reference the actual
+content. Do not list the posts back; synthesize.\n\nPosts:\n${text}`;
   }
   // draft
   return `Write a single Nostr post about this idea:\n\n${prompt}`;
