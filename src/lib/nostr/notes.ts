@@ -9,6 +9,8 @@ export type FeedNote = {
   createdAt: number;
   // Marks notes created with Gemini assistance (client tag, informational).
   aiAssisted: boolean;
+  // The raw event, kept in-memory so we can target it when zapping.
+  event: NDKEvent;
 };
 
 export function eventToNote(e: NDKEvent): FeedNote {
@@ -19,6 +21,7 @@ export function eventToNote(e: NDKEvent): FeedNote {
     content: e.content,
     createdAt: e.created_at ?? 0,
     aiAssisted,
+    event: e,
   };
 }
 

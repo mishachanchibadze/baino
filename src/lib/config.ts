@@ -22,6 +22,12 @@ const DEFAULT_RELAYS = [
   "wss://relay.nostr.band",
 ];
 
+// Default Cashu mint for the built-in ecash wallet (NIP-60/61 nutzaps).
+// testnut = test mint that issues FAKE sats — zero real money. Swap to a real
+// mint (e.g. https://mint.minibits.cash/Bitcoin) for production via env.
+export const DEFAULT_MINT_URL =
+  process.env.NEXT_PUBLIC_MINT_URL?.trim() || "https://testnut.cashu.space";
+
 export const RELAYS: string[] = (
   process.env.NEXT_PUBLIC_NOSTR_RELAYS?.split(",")
     .map((r) => r.trim())

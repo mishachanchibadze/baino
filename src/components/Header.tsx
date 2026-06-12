@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { AuthControls } from "@/components/auth/AuthControls";
+import { WalletButton } from "@/components/WalletButton";
 
 export function Header() {
   return (
@@ -9,7 +10,10 @@ export function Header() {
         <Link href="/" className="transition-opacity hover:opacity-80">
           <Logo />
         </Link>
-        <AuthControls />
+        <div className="flex items-center gap-2">
+          <WalletButton />
+          <AuthControls />
+        </div>
       </div>
     </header>
   );

@@ -2,6 +2,7 @@
 
 import { useProfile } from "@/hooks/useProfile";
 import { Avatar } from "@/components/Avatar";
+import { ZapButton } from "@/components/ZapButton";
 import { timeAgo } from "@/lib/format";
 import type { FeedNote } from "@/lib/nostr/notes";
 
@@ -29,6 +30,9 @@ export function NoteCard({ note }: { note: FeedNote }) {
           <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
             {note.content}
           </p>
+          <div className="mt-2">
+            <ZapButton note={note} />
+          </div>
         </div>
       </div>
     </article>
