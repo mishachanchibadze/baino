@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #0b0a0d;
+  --surface: #141318;
+  --surface-2: #1c1a22;
+  --border: #2a2730;
+  --foreground: #ededed;
+  --muted: #9a95a6;
+  /* Lightning amber */
+  --accent: #f7b32b;
+  --accent-strong: #ffc24b;
+  /* Nostr purple */
+  --violet: #a78bfa;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-violet: var(--violet);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Subtle ambient glow layered over the dark background */
+.taste-aurora {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60% 50% at 80% -10%, rgba(247, 179, 43, 0.10), transparent 70%),
+    radial-gradient(50% 40% at 10% 0%, rgba(167, 139, 250, 0.10), transparent 70%);
+  background-attachment: fixed;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
 }

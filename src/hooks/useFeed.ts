@@ -1,0 +1,69 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { NDKKind, type NDKSubscription } from "@nostr-dev-kit/ndk";
+import { connectNdk, getNdk } from "@/lib/nostr/ndk";
+import { eventToNote, type FeedNote } from "@/lib/nostr/notes";
+import { APP_TAG } from "@/lib/config";
+
+type UseFeedOptions = {
+  authors?: string[]; // restrict to these pubkeys (e.g. a "following" feed)
+  limit?: number;
+};
+
+// Live subscription to kind-1 text notes, newest first.
+export function useFeed({ authors, limit = 50 }: UseFeedOptions = {}) {
+  const [notes, setNotes] = useState<FeedNote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const seen = useRef<Set<string>>(new Set());
+  const authorsKey = authors?.join(",") ?? "";
+
+  useEffect(() => {
+    let sub: NDKSubscription | undefined;
+    let cancelled = false;
+    seen.current = new Set();
+    setNotes([]);
+    setLoading(true);
+
+    (async () => {
+      await connectNdk().catch(() => {});
+      if (cancelled) return;
+      const ndk = getNdk();
+
+      const filter = {
+        kinds: [NDKKind.Text],
+        // Only posts stamped with the Taste hashtag — the Taste network,
+        // not the whole Nostr firehose.
+        "#t": [APP_TAG],
+        limit,
+        ...(authors && authors.length ? { authors } : {}),
+      };
+
+      sub = ndk.subscribe(filter, { closeOnEose: false });
+
+      sub.on("event", (event) => {
+        if (cancelled) return;
+        if (seen.current.has(event.id)) return;
+        // Skip replies for the main feed — keep it to top-level posts.
+        const isReply = event.tags.some((t) => t[0] === "e");
+        if (isReply) return;
+        seen.current.add(event.id);
+        const note = eventToNote(event);
+        setNotes((prev) =>
+          [note, ...prev].sort((a, b) => b.createdAt - a.createdAt).slice(0, 200),
+        );
+      });
+
+      sub.on("eose", () => {
+        if (!cancelled) setLoading(false);
+      });
+    })();
+
+    return () => {
+      cancelled = true;
+      sub?.stop();
+    };
+  }, [authorsKey, limit, authors]);
+
+  return { notes, loading };
+}
