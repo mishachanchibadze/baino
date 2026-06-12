@@ -2,27 +2,9 @@ import { NDKEvent } from "@nostr-dev-kit/ndk";
 import { getNdk } from "@/lib/nostr/ndk";
 import { APP_TAG, KIND_TASTE_RECOMMENDATION } from "@/lib/config";
 
-// A "taste signal" — a NIP-32 label (kind 1985) saying "I recommend this note."
-// Scoped to the Taste network via the app "t" tag so we can aggregate it.
-export async function publishRecommendation(note: {
-  id: string;
-  pubkey: string;
-}): Promise<NDKEvent> {
-  const ndk = getNdk();
-  if (!ndk.signer) throw new Error("Sign in to recommend.");
-  const event = new NDKEvent(ndk);
-  event.kind = KIND_TASTE_RECOMMENDATION;
-  event.content = "";
-  event.tags = [
-    ["L", "taste"], // label namespace (NIP-32)
-    ["l", "recommend", "taste"], // the label itself
-    ["e", note.id], // the recommended note
-    ["p", note.pubkey], // its author
-    ["t", APP_TAG], // scope to the Taste network
-  ];
-  await event.publish();
-  return event;
-}
+// Taste's signal of quality is the zap itself (peer-to-peer sats). The only
+// label event we still publish is the paid "boost" below; recommends were
+// removed in favour of "zaps are the taste signal".
 
 // A "boost" — a PAID taste signal on your own post. Same kind-1985 label
 // event, but labelled "boost" and carrying the sat amount that was spent into

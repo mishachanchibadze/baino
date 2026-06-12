@@ -48,7 +48,8 @@ export async function publishNote(
   // Stamp it as a Taste post so it shows up in the Taste feed.
   event.tags.push(["t", APP_TAG]);
   if (fullUrl) {
-    event.tags.push(["imeta", `url ${fullUrl}`, "m image/jpeg"]);
+    const mime = fullUrl.endsWith(".png") ? "image/png" : "image/jpeg";
+    event.tags.push(["imeta", `url ${fullUrl}`, `m ${mime}`]);
   }
   if (aiAssisted) {
     event.tags.push(["client", "taste-ai"]);

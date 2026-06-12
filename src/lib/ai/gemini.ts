@@ -66,21 +66,31 @@ export type GeneratedImage = {
   mimeType: string;
 };
 
-// Generate one image from a text prompt via Google Imagen. This is the "gen"
-// leg of the economy — the caller charges sats for it.
+// Generate one image from a text prompt. This is the "gen" leg of the economy
+// — the caller charges sats for it. Uses the Gemini-native image model via
+// generateContent (works on standard keys). If GEMINI_IMAGE_MODEL is set to an
+// Imagen model instead, route through generateImages (paid-plan only).
 export async function generateImage(prompt: string): Promise<GeneratedImage> {
   const ai = getClient();
-  const res = await ai.models.generateImages({
+
+  if (GEMINI_IMAGE_MODEL.startsWith("imagen")) {
+    const res = await ai.models.generateImages({
+      model: GEMINI_IMAGE_MODEL,
+      prompt,
+      config: { numberOfImages: 1, aspectRatio: "1:1", outputMimeType: "image/jpeg" },
+    });
+    const image = res.generatedImages?.[0]?.image;
+    if (!image?.imageBytes) throw new Error("EMPTY_RESPONSE");
+    return { base64: image.imageBytes, mimeType: image.mimeType ?? "image/jpeg" };
+  }
+
+  const res = await ai.models.generateContent({
     model: GEMINI_IMAGE_MODEL,
-    prompt,
-    config: {
-      numberOfImages: 1,
-      aspectRatio: "1:1",
-      outputMimeType: "image/jpeg",
-    },
+    contents: prompt,
+    config: { responseModalities: ["IMAGE"] },
   });
-  const image = res.generatedImages?.[0]?.image;
-  const base64 = image?.imageBytes;
-  if (!base64) throw new Error("EMPTY_RESPONSE");
-  return { base64, mimeType: image?.mimeType ?? "image/jpeg" };
+  const parts = res.candidates?.[0]?.content?.parts ?? [];
+  const inline = parts.find((p) => p.inlineData)?.inlineData;
+  if (!inline?.data) throw new Error("EMPTY_RESPONSE");
+  return { base64: inline.data, mimeType: inline.mimeType ?? "image/png" };
 }

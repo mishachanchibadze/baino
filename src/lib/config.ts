@@ -39,9 +39,12 @@ export const RECOMMEND_WEIGHT = 50; // 1 recommend ≈ 50 sats of boost
 // Cost to generate one image with Gemini/Imagen (sats -> sink).
 export const GEN_COST = 50;
 
-// Imagen model for `gen`. Override with GEMINI_IMAGE_MODEL.
+// Image model for `gen`. Default is Google's Gemini-native image model
+// ("Nano Banana"), which generates via generateContent and works on standard
+// API keys. Imagen (imagen-*-generate-*) is higher quality but PAID-PLAN ONLY,
+// so it's not the default. Override either way with GEMINI_IMAGE_MODEL.
 export const GEMINI_IMAGE_MODEL =
-  process.env.GEMINI_IMAGE_MODEL?.trim() || "imagen-4.0-generate-001";
+  process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-2.5-flash-image";
 
 // Default public relays. Override with NEXT_PUBLIC_NOSTR_RELAYS (comma-separated).
 const DEFAULT_RELAYS = [

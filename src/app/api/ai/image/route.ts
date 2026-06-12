@@ -21,9 +21,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { base64 } = await generateImage(prompt);
+    const { base64, mimeType } = await generateImage(prompt);
     await mkdir(OUT_DIR, { recursive: true });
-    const file = `${randomUUID()}.jpg`;
+    const ext = mimeType.includes("png") ? "png" : "jpg";
+    const file = `${randomUUID()}.${ext}`;
     await writeFile(path.join(OUT_DIR, file), Buffer.from(base64, "base64"));
     return Response.json({ url: `/generated/${file}` });
   } catch (e) {
@@ -35,8 +36,12 @@ export async function POST(request: Request) {
       );
     }
     if (msg.includes("429") || msg.toLowerCase().includes("quota")) {
+      // Free-tier image quota is 0 — image gen needs a paid Google AI plan.
       return Response.json(
-        { error: "Imagen rate limit or quota reached. Try again shortly." },
+        {
+          error:
+            "Image generation needs a paid Google AI plan (free-tier image quota is 0). Upgrade at ai.dev, then Gen works.",
+        },
         { status: 429 },
       );
     }

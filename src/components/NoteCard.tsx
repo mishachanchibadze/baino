@@ -5,8 +5,6 @@ import { useProfile } from "@/hooks/useProfile";
 import { Avatar } from "@/components/Avatar";
 import { ZapButton } from "@/components/ZapButton";
 import { BoostButton } from "@/components/BoostButton";
-import { RecommendButton } from "@/components/RecommendButton";
-import { TipCuratorButton } from "@/components/TipCuratorButton";
 import { timeAgo } from "@/lib/format";
 import type { FeedNote } from "@/lib/nostr/notes";
 
@@ -54,8 +52,6 @@ export function NoteCard({ note }: { note: FeedNote }) {
           <div className="mt-2 flex items-center gap-5">
             <ZapButton note={note} />
             <BoostButton note={note} />
-            <RecommendButton note={note} />
-            <TipCuratorButton note={note} />
           </div>
         </div>
       </div>
