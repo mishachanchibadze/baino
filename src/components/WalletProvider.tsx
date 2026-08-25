@@ -18,6 +18,8 @@ import { DEFAULT_MINT_URL, TASTE_TREASURY_PUBKEY } from "@/lib/config";
 import { balanceOf, type WalletState } from "@/lib/wallet/types";
 import { loadWalletState, saveWalletState } from "@/lib/wallet/store";
 import { generateP2pkPrivkey, nostrPubkeyOf } from "@/lib/wallet/keys";
+import { RedeemLedger, localStorageRedeemStore } from "@/lib/wallet/redeemed";
+import { executeSpend } from "@/lib/wallet/spend";
 import {
   createDeposit,
   claimDeposit,
@@ -130,28 +132,36 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     const ndk = getNdk();
     const sub = ndk.subscribe(incomingNutzapFilter(user), { closeOnEose: false });
 
-    const redeemed: Set<string> = new Set(
-      JSON.parse(localStorage.getItem(REDEEMED_KEY) || "[]"),
-    );
+    // Marks a nutzap redeemed only once the sats are actually ours, so a mint
+    // outage leaves it retryable instead of blackholing it. See redeemed.ts.
+    const ledger = new RedeemLedger(localStorageRedeemStore(REDEEMED_KEY));
 
     sub.on("event", (event) => {
-      if (redeemed.has(event.id)) return;
       const nutzap = NDKNutzap.from(event);
       if (!nutzap) return;
-      redeemed.add(event.id);
-      localStorage.setItem(REDEEMED_KEY, JSON.stringify([...redeemed]));
+      // Claims the nutzap; false if it's done, in flight, or out of retries.
+      if (!ledger.begin(event.id)) return;
 
       serialize(async () => {
         const cur = stateRef.current;
-        if (!cur) return;
+        if (!cur) {
+          ledger.failed(event.id); // wallet gone; try again next session
+          return;
+        }
         try {
           const received = await redeemNutzap(nutzap, cur.p2pkPrivkey);
-          if (!received.length) return;
+          if (!received.length) {
+            ledger.failed(event.id);
+            return;
+          }
           const next = { ...cur, proofs: [...cur.proofs, ...received] };
           commit(next); // record redeemed proofs in-memory before persisting
+          ledger.succeeded(event.id); // only now is it safe to never retry
           await saveWalletState(next);
         } catch {
-          // Likely already spent or not locked to us — drop it.
+          // Mint down, already spent, or not locked to us — all retryable
+          // until the attempt budget runs out.
+          ledger.failed(event.id);
         }
       });
     });
@@ -185,28 +195,26 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const cur = stateRef.current;
         if (!cur) throw new Error("Wallet not ready.");
         if (balanceOf(cur) < params.amount) throw new Error("Not enough sats.");
-        // 1. Swap at the mint (locks the sats to the recipient). After this the
-        //    input proofs are spent.
-        const { remainingProofs, lockedProofs } = await prepareNutzap({
-          mintUrl: cur.mint,
-          proofs: cur.proofs,
-          amount: params.amount,
-          recipientPubkey: params.recipientPubkey,
-        });
-        // 2. Record the deduction IMMEDIATELY, before publishing — so neither a
-        //    publish nor a persist failure leaves the wallet claiming spent
-        //    proofs. In-memory first (always correct for the session), then persist.
-        const next = { ...cur, proofs: remainingProofs };
-        commit(next);
-        await saveWalletState(next);
-        // 3. Publish the nutzap event. If this throws, the balance is already
-        //    correct; surface it so the caller knows the note wasn't delivered.
-        await publishNutzap({
-          mintUrl: cur.mint,
-          lockedProofs,
-          recipientPubkey: params.recipientPubkey,
-          targetEvent: params.targetEvent,
-          comment: params.comment,
+        // Ordering (deduct before deliver) lives in executeSpend, where it is
+        // unit-tested without a mint or a relay. See spend.ts.
+        await executeSpend({
+          prepare: () =>
+            prepareNutzap({
+              mintUrl: cur.mint,
+              proofs: cur.proofs,
+              amount: params.amount,
+              recipientPubkey: params.recipientPubkey,
+            }),
+          commit: (remaining) => commit({ ...cur, proofs: remaining }),
+          persist: (remaining) => saveWalletState({ ...cur, proofs: remaining }),
+          publish: (locked) =>
+            publishNutzap({
+              mintUrl: cur.mint,
+              lockedProofs: locked,
+              recipientPubkey: params.recipientPubkey,
+              targetEvent: params.targetEvent,
+              comment: params.comment,
+            }),
         });
       }),
     [],
@@ -221,26 +229,30 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         const cur = stateRef.current;
         if (!cur) throw new Error("Wallet not ready.");
         if (balanceOf(cur) < params.amount) throw new Error("Not enough sats.");
-        const { remainingProofs, lockedProofs } = await prepareNutzap({
-          mintUrl: cur.mint,
-          proofs: cur.proofs,
-          amount: params.amount,
-          recipientPubkey: TASTE_TREASURY_PUBKEY,
+        const targetEvent = params.targetEvent;
+        await executeSpend({
+          prepare: () =>
+            prepareNutzap({
+              mintUrl: cur.mint,
+              proofs: cur.proofs,
+              amount: params.amount,
+              recipientPubkey: TASTE_TREASURY_PUBKEY,
+            }),
+          commit: (remaining) => commit({ ...cur, proofs: remaining }),
+          persist: (remaining) => saveWalletState({ ...cur, proofs: remaining }),
+          // A nutzap needs a target event. Boost has one (the post); gen doesn't
+          // — there the sats simply leave the wallet, locked to the treasury.
+          publish: targetEvent
+            ? (locked) =>
+                publishNutzap({
+                  mintUrl: cur.mint,
+                  lockedProofs: locked,
+                  recipientPubkey: TASTE_TREASURY_PUBKEY,
+                  targetEvent,
+                  comment: params.memo,
+                })
+            : undefined,
         });
-        const next = { ...cur, proofs: remainingProofs };
-        commit(next);
-        await saveWalletState(next);
-        // A nutzap needs a target event. Boost has one (the post); gen doesn't —
-        // there the sats simply leave the wallet, locked to the treasury.
-        if (params.targetEvent) {
-          await publishNutzap({
-            mintUrl: cur.mint,
-            lockedProofs,
-            recipientPubkey: TASTE_TREASURY_PUBKEY,
-            targetEvent: params.targetEvent,
-            comment: params.memo,
-          });
-        }
       }),
     [],
   );
